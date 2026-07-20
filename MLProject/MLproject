@@ -1,0 +1,10 @@
+name: breast-cancer-classifier
+
+conda_env: conda.yaml
+
+entry_points:
+  main:
+    parameters:
+      data: {type: str, default: breast_cancer_preprocessing/breast_cancer_preprocessed.csv}
+      c: {type: float, default: 1.0}
+    command: "python modelling.py --data {data} --c {c}"

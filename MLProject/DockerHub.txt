@@ -1,0 +1,6 @@
+Image akan dipublikasikan oleh workflow ke:
+https://hub.docker.com/r/<DOCKERHUB_USERNAME>/breast-cancer-mlflow
+
+Repository secrets yang wajib dibuat:
+- DOCKERHUB_USERNAME
+- DOCKERHUB_TOKEN

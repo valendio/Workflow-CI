@@ -1,0 +1,59 @@
+name: MLflow CI Retraining
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MLProject/**"
+      - ".github/workflows/train.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train-build-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install MLflow Project dependencies
+        run: pip install -r MLProject/requirements.txt
+      - name: Retrain using MLflow Project
+        run: mlflow run MLProject --env-manager local
+      - name: Capture run and model URI
+        id: model
+        shell: bash
+        run: |
+          RUN_ID=$(cat latest_run_id.txt)
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "model_uri=runs:/$RUN_ID/model" >> "$GITHUB_OUTPUT"
+      - name: Upload MLflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-${{ steps.model.outputs.run_id }}
+          path: mlruns/
+          retention-days: 30
+      - name: Log in to Docker Hub
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build Docker image with MLflow
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          mlflow models build-docker \
+            -m "${{ steps.model.outputs.model_uri }}" \
+            -n "${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-mlflow:${{ github.sha }}" \
+            --enable-mlserver
+      - name: Push Docker image
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          docker push "${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-mlflow:${{ github.sha }}"
+          docker tag "${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-mlflow:${{ github.sha }}" \
+            "${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-mlflow:latest"
+          docker push "${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-mlflow:latest"
