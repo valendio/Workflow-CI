@@ -36,7 +36,10 @@ def main() -> None:
         [
             ("imputer", SimpleImputer(strategy="median")),
             ("scaler", StandardScaler()),
-            ("classifier", LogisticRegression(C=args.c, max_iter=3000, random_state=42)),
+            (
+                "classifier",
+                LogisticRegression(C=args.c, max_iter=3000, solver="liblinear", random_state=42),
+            ),
         ]
     )
     model.fit(X_train, y_train)
